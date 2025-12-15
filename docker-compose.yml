@@ -1,0 +1,65 @@
+services:
+  judge0-api:
+    build:
+      context: ./judge0-api
+      dockerfile: Dockerfile
+    volumes:
+      - ./judge0-api:/app
+    environment:
+      - DATABASE_URL=postgres://user:password@postgres:5432/judge0
+      - DATABASE_NAME=judge0
+      - DATABASE_USER=user
+      - DATABASE_PASSWORD=password
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "5000:5000"
+
+  judge0-worker:
+    build:
+      context: ./judge0-worker
+      dockerfile: Dockerfile
+    volumes:
+      - ./judge0-worker/worker:/worker
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - API_URL=http://judge0-api:5000
+    depends_on:
+      - redis
+      - judge0-api
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      - judge0-api
+
+  postgres:
+    image: postgres:latest
+    volumes:
+      - ./postgres/init:/docker-entrypoint-initdb.d
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=judge0
+
+  redis:
+    image: redis:latest
+    volumes:
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+
+networks:
+  default:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
